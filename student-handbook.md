@@ -115,130 +115,291 @@
 
 # C. 建立 agent 和 skill
 
-## Step 9　建立 Spec
+## Step 9　確認專案開發規範
 
-1. 在 Chat 按 `+` 建立新對話。
-2. 貼上整段：
+`.github/copilot-instructions.md` 記錄整個專案共用的開發規範，`docs/spec.md` 記錄這次要開發的功能與驗收條件。換專案時，保留 Agent 和 Skill，依新專案調整開發規範。
 
+例如，要求每項功能都有自動化測試是團隊共用的工作方法。這次 Lab 選用 xUnit，並把測試專案命名為 `Tests`，這兩項決定寫在專案規範裡。
+
+1. 在 VS Code 的檔案總管打開 `coldchain-dashboard` 下的 `.github/copilot-instructions.md`。教材已附上這個檔案，內容與下方一致就直接進入 Step 10。
+2. 如果找不到檔案，按「新增檔案」，輸入 `.github/copilot-instructions.md`，貼上以下內容並存檔。這一步不用開啟 Chat。
+
+~~~~markdown
+# 專案開發規範
+
+## 技術架構
+
+- 使用 .NET 10、ASP.NET Core 與 PostgreSQL。網站程式放在 `Web` 專案。
+- 開發網站功能時，沿用既有資料庫連線機制，保留 `check-db` 指令。
+
+## 測試規範
+
+- 實作功能時使用 xUnit。若尚無測試專案，在儲存庫根目錄建立 `Tests` 資料夾，將測試專案命名為 `Tests` 並參考 `Web` 專案。
+- 測試使用模擬資料，不連接實際資料庫。
+
+## 執行方式
+
+從儲存庫根目錄執行指令。
+
+- 執行測試用 `dotnet test Tests`。
+- 使用者驗收時用 `dotnet run --project Web` 啟動網站。
+
+## 安全規範
+
+- Agent 不得讀取、修改、刪除或輸出 `.env` 檔案內容。由應用程式在執行時載入連線設定，不輸出密碼或連線字串。
 ~~~~
-請建立一個 custom agent 和它的 skill，只建立檔案。
 
-Agent：.github/agents/spec.agent.md，名稱 Spec
-- 角色是需求分析師，負責和使用者討論需求，只寫 docs/spec.md，不寫程式，不讀取 Web/.env
-- tools: ['read', 'search', 'edit']
-- skills: ['spec-writing']，工作前先讀這個 skill 的檔案
-- 規格完成後，請使用者確認
+## Step 10　建立 Spec Agent
 
-Skill：.github/skills/spec-writing/SKILL.md，內容照抄：
+Spec 用 `spec-writing` 和你討論需求、撰寫規格。你說「開工」後，Spec 會依照 `dev-workflow` 的流程，使用 `agent` 工具派工。這一步先設定好兩個 Skill，等 Step 14 建立 `dev-workflow` 後再統一檢查。
 
+> **小知識｜不同 Agent 可以使用不同模型**
+>
+> 在 `.agent.md` 檔頭的兩行 `---` 之間，可以用 `model` 指定偏好的模型。不同模型的 Token 單價可能不同，依任務選擇合適的模型，有機會降低使用成本。
+>
+> - **Spec** 可以選擇擅長推理的模型，釐清需求與例外情況。
+> - **Coder** 可以選擇擅長程式開發的模型，實作功能與測試。
+> - **Reviewer** 若只需依明確的清單逐項核對，可以選擇成本較低的模型。
+>
+> 例如，要為 Reviewer 指定模型，可以在 `tools` 下方另起一行，寫入 `model: '<模型 ID>'`。請先在 VS Code 的 Copilot Chat 模型選單確認你的帳號可用哪些模型，再將 `<模型 ID>`（含角括號）換成所選模型的 ID。
+>
+> **本次 Lab 不用加入這一行。** 每個帳號可用的模型不同，以下範例都省略 `model`，讓你沿用目前選擇的模型。
+
+Step 10 到 Step 14 都直接在 VS Code 建立或編輯檔案，不需要送出 Chat 訊息。路徑從 `coldchain-dashboard` 開始，在檔案總管按「新增檔案」後可直接輸入完整相對路徑。每次只複製程式碼區塊內的內容，建立 Agent 和 Skill 時要保留檔頭的兩行 `---`。
+
+1. 在檔案總管新增 `.github/agents/spec.agent.md`，貼上以下內容並存檔。
+
+~~~~markdown
+---
+name: Spec
+description: 和使用者討論需求並撰寫 docs/spec.md，收到「開工」後協調實作、審查與修正。
+tools: ['read', 'search', 'edit', 'agent']
+skills: ['spec-writing', 'dev-workflow']
+---
+
+你是需求分析師，也負責協調開發。你只能建立或修改 `docs/spec.md`，不讀取 `.env`、私鑰或其他機密檔案。
+
+## 需求討論
+
+先讀取 `.github/skills/spec-writing/SKILL.md`，依照指引訪談與撰寫規格。
+請使用者核對範圍、規則與驗收條件，告訴他「確認後請輸入『開工』」。
+未獲得開工指示前，不自行發起開發。若使用者只要求審查，限於審查。
+
+## 開發協調
+
+收到「開工」、指定審查或修正要求時，讀取 `.github/skills/dev-workflow/SKILL.md`，依照對應流程派工。
+派工期間不修改規格，不自行寫程式或審查。若需求改變，先與使用者確認受影響的規格再繼續。
+~~~~
+
+2. 新增 `.github/skills/spec-writing/SKILL.md`，貼上以下內容並存檔。
+
+~~~~markdown
 ---
 name: spec-writing
-description: 把需求討論寫成可以實作與驗收的規格。當使用者要討論需求或撰寫 docs/spec.md 時使用。
+description: 分析新需求或修改既有規格時，釐清範圍與例外，將確認的行為寫成可驗收的 docs/spec.md。
 ---
-# 撰寫規格
 
-1. 先了解專案現有的程式和資料，再提問。
-2. 一次問完會影響結果的問題，最多 3 題，附上你的建議，等使用者回答。
-3. 寫成一頁以內的 `docs/spec.md`：目標、規則、編號的驗收條件、不做的事。
-4. 只寫使用者要的功能。每一條規則都要能驗收。
-5. 網站用 `dotnet run --project Web` 啟動，測試用 `dotnet test Tests` 執行。
+# 從需求到規格
+
+## 了解現況
+
+先確認誰在什麼情境下遇到什麼問題，以及完成後應該看到什麼結果。
+若有 `.github/copilot-instructions.md`，先讀取專案規範。再閱讀與需求直接相關的專案說明、既有規格、程式和測試。找出現有行為、需要改變的部分，以及必須保留的限制。
+
+## 釐清需求
+
+1. 從一個正常案例推演輸入、處理與結果。再找一個容易誤判的反例，檢查規則、邊界和例外是否明確。
+2. 先用現有資料解答。只問會改變範圍、實作或驗收結果的問題。一次最多三題，每題附建議與理由，等使用者回答。資訊充分就直接撰寫。
+3. 分清楚使用者提供的例子、已確認的規則和你的推論。不要把單一案例推成通則。仍有關鍵歧義時，列出待確認事項，不自行定案。
+
+## 撰寫 docs/spec.md
+
+用簡短、可驗證的文字整理以下內容。
+
+- **目標與範圍**　誰需要什麼結果、本次要改什麼、哪些行為維持不變。
+- **行為與規則**　說明觸發條件、預期結果、適用的邊界與失敗處理。
+- **專案限制**　記錄已確認的技術、相容性或資料限制，沿用專案慣例。
+- **驗收條件**　使用 AC-01、AC-02 等穩定編號，逐條寫出「在什麼情況下，做什麼，應看到什麼」。每條重要規則都要有對應案例。
+- **驗證方式**　列出有依據的建置、測試或人工驗收步驟。未知的指令不要猜測。
+
+修改既有規格時只更新受影響的內容，保留原有編號。交付前核對各條件是否一致、可觀察且未超出需求。
 ~~~~
 
-3. 在終端機執行：
+**完成**：已儲存 `spec.agent.md` 和 `spec-writing/SKILL.md`。
 
-   ```
-   dotnet run --file check-harness.cs
-   ```
+## Step 11　建立 Coder Agent
 
-**完成**：Spec 的三項都是「通過」。
+Coder 負責實作與修正。它多了 `execute` 工具，可以依規格和專案設定執行建置與測試。
 
-## Step 10　建立 Coder
+下方的 `hooks` 設定會在 Coder 交付前重新建置專案並執行測試。Step 12 會建立對應的 `build-check.cs`，完成後再使用 Coder。
 
-1. 在同一個對話貼上整段：
+1. 在檔案總管新增 `.github/agents/coder.agent.md`，貼上以下內容並存檔。
 
+~~~~markdown
+---
+name: Coder
+description: 依 docs/spec.md 實作與驗證功能，或依審查結果修正指定問題。
+tools: ['read', 'search', 'edit', 'execute']
+skills: ['spec-coding']
+hooks:
+  Stop:
+    - type: command
+      command: dotnet run --file .github/hooks/build-check.cs
+      timeoutSec: 180
+---
+
+你是實作工程師。先讀取 `.github/skills/spec-coding/SKILL.md`，再核對 `docs/spec.md`。
+首次實作時完成規格內的變更與測試。收到問題清單時，只修正列出的問題並補上必要測試。
+不修改規格或團隊的 Agent、Skill、Hook 設定，不讀取審查清單、`.env`、私鑰或其他機密檔案。
 ~~~~
-請再建立一個 custom agent 和它的 skill，只建立檔案。
 
-Agent：.github/agents/coder.agent.md，名稱 Coder
-- 角色是實作工程師，依規格寫程式，或依審查結果只修正被指出的問題
-- 不修改規格和 .github/，不讀取 Web/.env，也不讀 review-checklist
-- tools: ['read', 'search', 'edit', 'execute']
-- skills: ['spec-coding']，工作前先讀這個 skill 的檔案
+2. 新增 `.github/skills/spec-coding/SKILL.md`，貼上以下內容並存檔。
 
-Skill：.github/skills/spec-coding/SKILL.md，內容照抄：
-
+~~~~markdown
 ---
 name: spec-coding
-description: 依照規格實作、測試與回報。當需要依 docs/spec.md 寫程式，或依審查結果修正程式時使用。
+description: 依已確認的規格實作功能或修正缺陷，執行專案驗證並交付結果。
 ---
-# 依照規格實作
 
-1. 網站寫在 `Web` 專案，沿用現有的資料庫連線程式，不新增套件。
-2. 用最少的程式完成規格，不加規格以外的功能。
-3. 測試寫在 `Tests` 專案，使用 xUnit，每一條規則都有測試。測試使用假資料，不連線到資料庫。
-4. `dotnet test Tests` 通過才算完成。不要啟動伺服器，由使用者啟動。
-5. 完成後執行 `git add -A`，不要 commit。
-6. 用 10 行以內回報：改了哪些檔案、測試結果、每個問題怎麼修正。
+# 實作、驗證與交付
+
+1. **確認範圍**　對照任務、驗收編號與現有程式，找出需要改動的部分。若規格矛盾或缺少會影響結果的決定，回報具體問題，暫停受影響的工作。
+2. **了解專案**　若有 `.github/copilot-instructions.md`，先讀取並遵循專案規範。從專案說明、建置設定、既有測試與持續整合流程確認技術選型和驗證指令。
+3. **實作**　只做滿足規格所需的變更，保留既有介面與無關改動。避免額外依賴和無關重構。
+4. **準備測試環境**　沿用既有測試框架與目錄結構。若尚無測試環境，依專案規範主動建立測試專案或目錄。規範未指定時，選用符合現有技術架構的測試框架。
+5. **撰寫自動化測試**　每項新增或變更的功能與業務規則都要有對應測試。從驗收條件推導預期結果，涵蓋正常、邊界和失敗案例。修正缺陷時補上能重現問題的回歸測試。使用可控制的測試資料，避免影響正式環境。
+6. **驗證**　執行相關測試與專案要求的建置檢查。失敗時根據錯誤修正，最多再試兩次。不得放寬斷言或略過失敗案例來取得通過。
+7. **交付**　確認所有相關測試與必要建置檢查通過後才能交付。核對實際變更，簡短列出修改檔案、對應驗收編號、驗證指令與結果、尚需人工確認的部分。未經要求不暫存、提交、部署或啟動常駐服務。
+
+建置失敗時首行寫 `BUILD FAILED`，測試失敗時寫 `TEST FAILED`。必要檢查無法執行或需求仍受阻時寫 `BLOCKED`。附上原因與未完成事項，不宣稱通過。
 ~~~~
 
-2. 在終端機執行：
+**完成**：已儲存 `coder.agent.md` 和 `spec-coding/SKILL.md`。
 
-   ```
-   dotnet run --file check-harness.cs
-   ```
+## Step 12　建立 Hook
 
-**完成**：Coder 的三項都是「通過」。
+Step 11 已設定好 Hook。這一步先建立腳本，用 `--manual` 只檢查 `Web` 能否建置，因為 Coder 還沒建立測試專案。
 
-## Step 11　建立 Hook
+Coder 交付時，Hook 會建置 `Web` 和 `Tests`，再執行 `dotnet test Tests --no-build`。測試報告必須至少有一項測試，且全部通過。缺少測試專案、沒有報告、測試失敗或略過都會退回 Coder 修正。最多退回兩次，仍未通過就回報失敗。
+
+這個腳本適用於本次 Lab。移到其他專案時，請依專案調整建置指令與測試報告格式。
 
 1. 在檔案總管按「新增檔案」，檔名輸入 `.github/hooks/build-check.cs`。
 2. 貼上並存檔：
 
 ~~~~csharp
-// Coder 交付前自動執行：建置成功才放行，失敗就把錯誤交回 Coder 修正。
+// Step 12 手動加上 --manual 只建置 Web。Coder 交付時必須通過建置與測試。
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 const int MaxRetries = 2;
 const string LogFile = ".github/hooks/build-check.log";
 Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
-
-// Copilot 從標準輸入傳入執行資訊；在終端機手動執行時沒有輸入，最多等 5 秒
-var input = "";
-if (Console.IsInputRedirected)
-{
-    var reading = Task.Run(Console.In.ReadToEnd);
-    if (reading.Wait(5000)) input = reading.Result;
-}
+var manual = args is ["--manual"];
+var input = !manual && Console.IsInputRedirected ? Console.In.ReadToEnd() : "";
 var info = string.IsNullOrWhiteSpace(input) ? null : JsonNode.Parse(input);
-var id = (info?["agent_id"] ?? info?["session_id"])?.ToString() ?? "manual";
+var id = manual ? "manual" : (info?["agent_id"] ?? info?["agentId"]
+    ?? info?["session_id"] ?? info?["sessionId"])?.ToString() ?? "unknown";
 
-var projects = new[] { "Web", "Tests" }.Where(Directory.Exists).ToList();
-var errors = projects.Count == 0 ? ["找不到 Web 專案"] : projects.SelectMany(Build).Distinct().Take(5).ToList();
-if (errors.Count == 0)
+var stage = "BUILD FAILED";
+try
 {
-    Log("建置成功，放行");
-    Console.WriteLine("{}");
-    return;
+    if (!Run("build", "Web", "--nologo", "-v:q")) return;
+    if (manual)
+    {
+        Log("Web 建置成功，手動檢查完成");
+        return;
+    }
+
+    if (!Directory.Exists("Tests") || !Directory.EnumerateFiles("Tests", "*.csproj").Any())
+    {
+        Fail("找不到 Tests 測試專案，請建立專案並補齊自動化測試。");
+        return;
+    }
+    if (!Run("build", "Tests", "--nologo", "-v:q")) return;
+
+    stage = "TEST FAILED";
+    // 每次使用獨立的報告目錄，避免讀到上次的結果。
+    var results = Directory.CreateTempSubdirectory("coder-tests-");
+    try
+    {
+        if (!Run("test", "Tests", "--no-build", "--results-directory", results.FullName,
+            "--logger", "trx;LogFilePrefix=checks")) return;
+
+        var reports = results.GetFiles("*.trx");
+        if (reports.Length == 0) { Fail("沒有產生測試報告，請確認測試能執行。"); return; }
+        var count = 0;
+        foreach (var report in reports)
+        {
+            var root = XDocument.Load(report.FullName).Root!;
+            var ns = root.Name.Namespace;
+            var counters = root.Element(ns + "ResultSummary")?.Element(ns + "Counters");
+            int total = (int?)counters?.Attribute("total") ?? 0;
+            int passed = (int?)counters?.Attribute("passed") ?? 0;
+            if (total == 0 || passed != total)
+            {
+                Fail($"測試通過 {passed}/{total}。至少要有一項測試，且不得失敗或略過。");
+                return;
+            }
+            count += passed;
+        }
+        Log($"建置成功，測試 {count}/{count} 通過，放行");
+        Console.WriteLine("{}");
+    }
+    finally
+    {
+        try { results.Delete(recursive: true); }
+        catch (IOException) { Console.Error.WriteLine("無法清理暫存測試報告。"); }
+        catch (UnauthorizedAccessException) { Console.Error.WriteLine("無法清理暫存測試報告。"); }
+    }
+}
+catch (Exception ex) { Fail(ex.Message); }
+
+bool Run(params string[] arguments)
+{
+    var start = new ProcessStartInfo("dotnet", arguments)
+    {
+        RedirectStandardOutput = true, RedirectStandardError = true
+    };
+    start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
+    using var process = Process.Start(start)!;
+    var output = process.StandardOutput.ReadToEndAsync();
+    var error = process.StandardError.ReadToEndAsync();
+    process.WaitForExit();
+    if (process.ExitCode == 0) return true;
+    var detail = (output.Result + "\n" + error.Result).Trim();
+    Fail($"dotnet {arguments[0]} {arguments[1]} 失敗\n{detail[..Math.Min(detail.Length, 2000)]}");
+    return false;
 }
 
-var failures = File.Exists(LogFile) ? File.ReadLines(LogFile).Count(l => l.Contains("退回") && l.EndsWith(id)) : 0;
-var detail = string.Join("\n", errors);
-if (id != "manual" && failures >= MaxRetries)
+void Fail(string detail)
 {
-    Log($"建置仍然失敗，停止重試：{errors[0]}");
-    Console.WriteLine(new JsonObject { ["modifiedResponse"] = $"BUILD FAILED\n{detail}" }.ToJsonString());
-    return;
-}
+    if (manual)
+    {
+        Log($"建置失敗：{detail}");
+        Environment.ExitCode = 1;
+        return;
+    }
 
-Log($"建置失敗，退回 Coder：{errors[0]}");
-Console.WriteLine(new JsonObject
-{
-    ["decision"] = "block",
-    ["reason"] = $"dotnet build 失敗。只修正下列建置錯誤，完成後再交付：\n{detail}"
-}.ToJsonString());
+    var retries = File.Exists(LogFile) ? File.ReadLines(LogFile).Reverse()
+        .Where(line => line.EndsWith($" | {id}", StringComparison.Ordinal))
+        .TakeWhile(line => line.Contains("退回 Coder")).Count() : 0;
+    if (retries >= MaxRetries)
+    {
+        Log($"{stage}，停止重試：{detail.Split('\n')[0]}");
+        Console.WriteLine(new JsonObject { ["modifiedResponse"] = $"{stage}\n{detail}" }.ToJsonString());
+        return;
+    }
+
+    Log($"{stage}，退回 Coder：{detail.Split('\n')[0]}");
+    Console.WriteLine(new JsonObject
+    {
+        ["decision"] = "block",
+        ["reason"] = $"請修正下列問題後再交付，不得停用或略過測試。\n{detail}"
+    }.ToJsonString());
+}
 
 void Log(string message)
 {
@@ -246,122 +407,101 @@ void Log(string message)
     File.AppendAllText(LogFile, line + "\n");
     Console.Error.WriteLine(line);
 }
-
-static IEnumerable<string> Build(string project)
-{
-    var start = new ProcessStartInfo("dotnet", ["build", project, "--nologo", "-v", "quiet", "-nodeReuse:false", "-p:UseSharedCompilation=false"])
-    {
-        RedirectStandardOutput = true,
-        StandardOutputEncoding = Encoding.UTF8
-    };
-    start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
-    using var process = Process.Start(start)!;
-    var output = process.StandardOutput.ReadToEnd();
-    process.WaitForExit();
-    if (process.ExitCode == 0) return [];
-
-    var root = Directory.GetCurrentDirectory() + Path.DirectorySeparatorChar;
-    var found = Regex.Matches(output, @"^.*\berror\b.*$", RegexOptions.Multiline)
-        .Select(m => Regex.Replace(m.Value.Trim().Replace(root, ""), @"\s*\[[^\]]*\]$", "")).ToList();
-    return found.Count > 0 ? found : [$"{project} 建置失敗，結束代碼 {process.ExitCode}"];
-}
 ~~~~
 
-3. 打開 `.github/agents/coder.agent.md`，在第二個 `---` 的上一行貼上並存檔：
-
-~~~~yaml
-hooks:
-  Stop:
-    - type: command
-      command: dotnet run --file .github/hooks/build-check.cs
-      timeoutSec: 180
-~~~~
-
-4. 在終端機逐行執行：
+3. 在專案根目錄執行以下指令，手動檢查建置。
 
    ```
-   dotnet run --file .github/hooks/build-check.cs
-   dotnet run --file check-harness.cs
+   dotnet run --file .github/hooks/build-check.cs -- --manual
    ```
 
-**完成**：第一個指令顯示「建置成功，放行」，第二個指令的「Coder 的 hook」是「通過」。
+**完成**：終端機顯示「Web 建置成功，手動檢查完成」。
 
-## Step 12　建立 Reviewer
+## Step 13　建立 Reviewer Agent
 
-1. 在同一個對話貼上整段：
+Reviewer 只有讀取和搜尋權限。它會依 `review-checklist` Skill 獨立核對規格與程式，回報 `PASS` 或 `FAIL`。若缺少必要資料，會回報 `BLOCKED`。
 
+1. 在檔案總管新增 `.github/agents/reviewer.agent.md`，貼上以下內容並存檔。
+
+~~~~markdown
+---
+name: Reviewer
+description: 獨立核對規格、程式與測試，回報可定位的問題及審查結論。
+tools: ['read', 'search']
+skills: ['review-checklist']
+---
+
+你是獨立的程式碼審查者。先讀取 `.github/skills/review-checklist/SKILL.md`。
+親自核對 `docs/spec.md`、相關程式與測試。作者的摘要只供定位。
+不修改檔案，不讀取 `.env`、私鑰或其他機密檔案。只做靜態審查，不宣稱已執行測試。
 ~~~~
-請再建立一個 custom agent 和它的 skill，只建立檔案。
 
-Agent：.github/agents/reviewer.agent.md，名稱 Reviewer
-- 角色是獨立的程式碼審查者，自己讀檔案求證，不相信作者的說明，不讀取 Web/.env
-- tools: ['read', 'search']
-- skills: ['review-checklist']，工作前先讀這個 skill 的檔案
+2. 新增 `.github/skills/review-checklist/SKILL.md`，貼上以下內容並存檔。
 
-Skill：.github/skills/review-checklist/SKILL.md，內容照抄：
-
+~~~~markdown
 ---
 name: review-checklist
-description: 程式碼審查的檢查清單與固定回覆格式。當需要審查程式碼是否符合規格時使用。
+description: 審查或複查程式變更時，核對規格、正確性、測試與安全性，回報有證據的結論。
 ---
-# 審查清單
 
-1. 每一條驗收條件都有做到。
-2. 每一條規則都有測試，包含剛好在邊界的情況。
-3. 沒有資料或發生錯誤時，畫面有清楚的說明。
-4. 來自資料庫的文字不會被當成 HTML 執行。
+# 獨立審查
 
-第一行只寫 `VERDICT: PASS` 或 `VERDICT: FAIL`。不符合任何一項就是 FAIL，並列出檔案與行號、問題、修正方式。
+1. **規格符合性**　若有 `.github/copilot-instructions.md`，先核對變更是否符合專案規範。逐條比對驗收條件與實際執行路徑。檢查遺漏、超出範圍的變更，以及應保留的行為。
+2. **正確性**　從規格推導正常與反例的預期結果，再比對程式實際使用的值、比較符號、條件分支和錯誤處理。
+3. **測試有效性**　確認每項新增或變更的功能與業務規則都有自動化測試，涵蓋正常、邊界與失敗情境。修正缺陷時確認有回歸測試。假設關鍵條件被改錯，檢查測試能否發現錯誤。
+4. **安全與品質**　依變更檢查輸入處理、權限、敏感資料、資源釋放及相容性。只列有具體影響的問題，略過個人風格偏好。
+
+複查時逐項核對原問題，包含安全性問題，並檢查修正是否破壞其他驗收條件。
+
+## 回覆格式
+
+靜態審查未發現問題時只回覆 `VERDICT: PASS`。
+發現問題時，第一行只寫 `VERDICT: FAIL`，每個問題另起一行，依下列格式提供可核對的證據。
+
+`R-01 | 驗收編號或檢查項目 | 檔案:行號 | 觸發情境與影響 | 預期與實際差異 | 建議修正方式`
+
+缺少必要資料而無法判定時，第一行寫 `VERDICT: BLOCKED`，列出缺少的資料和受影響的條件。不要捏造行號或執行結果。
 ~~~~
 
-2. 在終端機執行：
+**完成**：已儲存 `reviewer.agent.md` 和 `review-checklist/SKILL.md`。
 
-   ```
-   dotnet run --file check-harness.cs
-   ```
+## Step 14　把 Agent 串成工作流
 
-**完成**：Reviewer 的三項都是「通過」。
+Step 10 已設定好 Spec Agent。現在只需建立 `dev-workflow` Skill，定義派工順序、停止條件與交付方式。
 
-## Step 13　把 agent 包成工作流
+1. 在檔案總管新增 `.github/skills/dev-workflow/SKILL.md`，貼上以下內容並存檔。
 
-1. 在同一個對話貼上整段：
-
-~~~~
-請把這三個 agent 包成一個工作流，只建立和修改檔案。
-
-Skill：.github/skills/dev-workflow/SKILL.md，內容照抄：
-
+~~~~markdown
 ---
 name: dev-workflow
-description: 依照 docs/spec.md 派工給 Coder、Reviewer 和 security-review 的開發流程。當使用者說「開工」或要求執行第 2 輪時使用。
+description: 使用者要求開工、審查或修正時，協調實作、驗證、複查與交付。
 ---
-# 開發工作流
 
-你負責派工，不寫程式，也不自己審查。依序呼叫 subagent，一次一個：
+# 協調開發與交付
 
-第 1 輪
-1. Coder：依照 `docs/spec.md` 實作。
-2. Reviewer：審查 Coder 的成果。
-3. Copilot 內建的 `security-review`：審查目前的 Git 變更。
+以已確認的 `docs/spec.md` 為準。一次呼叫一個 subagent，等它回覆再繼續。
+每次交代任務、規格路徑、相關驗收編號、檔案和必要的問題描述。不要假設對方能看到對話。提醒對方避開機密檔案。
 
-第 2 輪，有問題或使用者要求才執行
-4. Coder：一次修正所有問題。
-5. Reviewer：複查，包含安全性問題。
+## 選擇起點
 
-Coder 的回覆以 `BUILD FAILED` 開頭時，停止流程並回報錯誤，不呼叫 Reviewer。
-有問題就直接進第 2 輪，不要問使用者要修哪些。第 2 輪結束就停止，還有問題就列出來。
-Subagent 看不到這個對話，要把它需要的資訊交代清楚。
-無法呼叫 `security-review` 時，回報「安全性審查未執行」，不要自己代替。
-每完成一步，告訴使用者誰做了什麼、抓到什麼問題、怎麼修正。
+- **開工**　呼叫 Coder 實作並驗證，再請 Reviewer 獨立審查。接著呼叫內建的 `security-review` 審查本次 Git 變更，包含已暫存的變更。無法呼叫時回報「安全性審查未執行」，不自行代替。合併重複問題，有具體缺陷就進入第 2 輪。
+- **指定審查**　先呼叫 Reviewer，依使用者指定的範圍審查。只要求審查時，回報結果即停止。若使用者要求有問題就修正，收到 `VERDICT: FAIL` 才進入第 2 輪。
+- **修正問題**　使用者說「請修正」、「修正問題」或回報驗收不符時，從對話與規格整理相關驗收編號、目前結果和預期結果，直接進入第 2 輪。若使用者要求先審查再決定是否修正，依「指定審查」處理。
 
-再修改 .github/agents/spec.agent.md：
-- tools 加上 'agent'，skills 加上 'dev-workflow'
-- 規格完成後，告訴使用者可以說「開工」
-- 使用者說「開工」之前，不呼叫其他 agent
-- 使用者說「開工」之後，讀 dev-workflow 的檔案，照著派工
+## 第 2 輪（修正與複查）
+
+1. 將所有已確認的問題一次交給 Coder 修正並重新驗證。
+2. 讓 Reviewer 依原問題清單逐項複查，包含先前的安全性問題。
+3. 複查後停止。仍有問題就列出，不自動追加輪次。
+
+## 停止與交付
+
+- 每次 Coder 回報 `BUILD FAILED`、`TEST FAILED`、`BLOCKED` 或未確認必要驗證通過時，立即停止並說明原因，不進入審查。
+- Reviewer 回報 `VERDICT: BLOCKED` 或必要的審查結果缺失時，指出缺少的資訊，暫停後續派工。
+- 每步簡述完成事項。最後彙整已完成的驗收項目、測試與審查結果、未執行的檢查、剩餘問題及使用者可直接操作的驗收步驟。
 ~~~~
 
-2. 在終端機執行：
+2. 在專案根目錄執行以下指令，一次檢查所有 Agent、Skill 和 Hook 的設定。
 
    ```
    dotnet run --file check-harness.cs
@@ -369,7 +509,7 @@ Subagent 看不到這個對話，要把它需要的資訊交代清楚。
 
 **完成**：最後一行是「全部通過」，而且沒有「略過」。
 
-## Step 14　保存到 Git
+## Step 15　保存到 Git
 
 在終端機逐行執行：
 
@@ -384,25 +524,36 @@ git commit -m "harness"
 
 # D. 用工作流開發網站
 
-## Step 15　和 Spec 討論需求
+## Step 16　和 Spec 討論需求
 
 1. 在 Chat 按 `+` 建立新對話。
 2. Agent 選單選 **Spec**。
 3. 貼上：
 
    ```
-   我要做一個冷凍櫃溫度看板，資料來自專案已經連上的資料庫。
-   店長要能看每間門市的溫度折線圖，也要有一份異常清單。一個頁面就好。
+   我要做一個冷凍櫃溫度監控 Dashboard，資料來自專案已經連上的資料庫。
+
+   使用者是門市營運主管，希望打開 Dashboard 就能快速掌握各門市的冷凍櫃狀況。
+
+   畫面需求：
+   - 整體營運概況的 KPI 數據卡片。
+   - 各門市的溫度趨勢折線圖。
+   - 異常事件清單，讓異常狀況一目了然。
+
+   視覺設計：
+   - 採用現代化企業級 Dashboard 風格。
+   - 淺色背景、卡片式布局、適當留白與清楚的資訊層次。
+   - 使用不同顏色區分正常與異常狀態。
+   - 支援響應式設計，整體畫面美觀且容易閱讀。
+
+   所有資訊整合在同一個頁面。
    ```
 
-4. 用以下資訊回答 Spec 的問題：
-   - 冷凍櫃正常溫度約 -20 度。
-   - S05 高雄店每天凌晨除霜，會有單獨一筆升到約 -13 度。
-   - S02 板橋店曾經斷線一小時，斷線前後的溫度都偏高。
+4. 如果 Spec 提出問題，就依照你希望 Dashboard 運作的方式回答。遇到不確定的地方，可以先請 Spec 提供建議並說明理由，再決定是否採用。
 
 **完成**：專案裡出現 `docs/spec.md`。
 
-## Step 16　確認規格
+## Step 17　確認規格
 
 1. 打開 `docs/spec.md`。
 2. 確認異常規則和你的回答一致。
@@ -411,7 +562,7 @@ git commit -m "harness"
 
 **完成**：規格內容正確，而且還沒有開始寫網站。
 
-## Step 17　開工
+## Step 18　開工
 
 1. 點輸入框的權限選單，選 **Assisted permissions**。沒有這個選項就跳過。
 2. 在同一個對話輸入：
@@ -422,47 +573,43 @@ git commit -m "harness"
 
 **完成**：Chat 出現 Coder 開始工作的項目。
 
-## Step 18　查看每個 agent 的工作
+## Step 19　觀察 Agent 的工作過程
 
-1. 點開 **Coder**，查看它寫了哪些檔案。
-2. 打開 `.github/hooks/build-check.log`，查看 Coder 每次交付時的建置結果。
-3. 點開 **Reviewer** 和 **security-review**，查看它們找到的問題。
-4. 出現第 2 輪時，點開第二次的 **Coder** 和 **Reviewer**，查看修正和複查結果。
+1. 在 Chat 中點開各個 Agent 的執行項目，查看它們收到的任務、執行過程及回報結果。
+2. 打開 `.github/hooks/build-check.log`，查看 Coder 交付時的建置結果、通過的測試數量或退回原因。標有 `manual` 的紀錄是 Step 12 的手動建置檢查。
+
+> 每次執行的結果可能不同。可以觀察 Agent 之間如何分工、審查及修正問題。
 
 ![alt text](image.png)
 
 
 ![alt text](image-1.png)
 
-**完成**：Spec 顯示最後的總結。
+**完成**：Spec 顯示最後的工作總結。
 
-## Step 19　開啟網站
+## Step 20　開啟網站
 
-1. 在終端機執行：
-
-   ```
-   dotnet test Tests
-   ```
-
-2. 測試通過後執行：
+1. 確認 Hook 最新一次交付紀錄顯示建置和測試都通過後，在終端機執行：
 
    ```
    dotnet run --project Web
    ```
 
-3. 用瀏覽器打開終端機 `Now listening on` 後面的網址。
+2. 用瀏覽器打開終端機 `Now listening on` 後面的網址。
 
-**完成**：網頁顯示門市溫度折線圖和異常清單，S03 台中店在 12/3 有溫度高峰。
+**完成**：瀏覽器能開啟 Dashboard，並顯示你在 `docs/spec.md` 確認的 KPI 卡片、門市溫度趨勢圖和異常事件清單。清單是否有事件，取決於你設定的異常規則與實際資料。
 
-## Step 20　驗收
+## Step 21　驗收
 
 1. 拿 `docs/spec.md` 的驗收條件，逐條對照網站。
 2. 有不符合的項目時，先在執行網站的終端機按 `Ctrl + C` 停止網站。
-3. 在 Spec 的對話貼上，並填入編號和你看到的狀況：
+3. 在 Spec 的對話貼上以下內容，填入驗收編號、目前結果和預期結果。
 
    ```
-   驗收條件第 N 條不符合，我看到的是：
-   請執行第 2 輪。
+   驗收條件 [編號] 不符合預期。
+   目前的結果是 [你實際看到的狀況]。
+   預期的結果是 [規格要求的行為]。
+   請修正。
    ```
 
 4. 修正後，重新執行：
@@ -473,19 +620,25 @@ git commit -m "harness"
 
 **完成**：每一條驗收條件都符合。
 
-## Step 21　測試工作流會不會修正問題
+## Step 22　自由挑戰：擴充 Dashboard 功能
 
-Step 18 已經出現第 2 輪的人，跳過這一步。
+想一想，門市營運主管還需要哪些功能？選一項你想做的改進，讓 AI Team 協助你完成。你可以自由發揮，也可以參考以下方向。
+
+- 依日期區間篩選資料。
+- 比較多間門市的溫度趨勢。
+- 用圖表統計異常事件。
+- 將資料匯出為 CSV 檔案。
+- 新增深色模式。
+- 改善 Dashboard 的視覺設計與操作體驗。
+
+**操作方式**
 
 1. 在執行網站的終端機按 `Ctrl + C` 停止網站。
-2. 按 `Ctrl + Shift + F`（macOS 按 `Cmd + Shift + F`），搜尋規格裡的溫度門檻，例如 `-15`。
-3. 在 `Web` 資料夾的程式裡把它改成 `-10`，存檔。不要修改測試和 `docs/spec.md`。
-4. 在 Spec 的對話貼上：
+2. 在 Spec Agent 的對話中，用自己的話說明想新增什麼功能、誰會使用，以及希望解決什麼問題。
+3. 與 Spec 討論需求，打開更新後的 `docs/spec.md`，確認新增功能與驗收條件符合你的想法。
+4. 輸入「開工」，讓 AI Team 實作、測試與審查。
+5. 建置和測試通過後，執行 `dotnet run --project Web` 重新啟動網站，在瀏覽器中依照新增的驗收條件檢查結果。
 
-   ```
-   程式剛才有修改，規格沒有變。請 Reviewer 審查，有問題就執行第 2 輪，這次不用安全性審查。
-   ```
-
-**完成**：Reviewer 回報 `FAIL`，Coder 把門檻改回來，Reviewer 複查後回報 `PASS`。
+**完成**：至少完成一項自選的功能擴充或改進，並通過驗收。
 
 ---
